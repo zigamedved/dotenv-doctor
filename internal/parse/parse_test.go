@@ -3,6 +3,7 @@ package parse
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestParseSimple(t *testing.T) {
@@ -181,6 +182,29 @@ func TestMaskLong(t *testing.T) {
 	}
 	if !strings.Contains(got, "•") {
 		t.Errorf("mask missing bullets: %q", got)
+	}
+}
+
+func TestMaskRunesMatchesMaskForASCII(t *testing.T) {
+	for _, v := range []string{"", "a", "ab", "abcd", "abcde", "abcdef", "AKIATESTSECRETKEY999"} {
+		if got, want := MaskRunes(v), Mask(v); got != want {
+			t.Errorf("MaskRunes(%q) = %q, Mask = %q", v, got, want)
+		}
+	}
+}
+
+func TestMaskRunesDoesNotSplitRunes(t *testing.T) {
+	if got := MaskRunes("😀😀"); got != "••" || !utf8.ValidString(got) {
+		t.Fatalf("MaskRunes(emoji) = %q", got)
+	}
+	if got := MaskRunes("čšž"); got != "•••" || !utf8.ValidString(got) {
+		t.Fatalf("MaskRunes(čšž) = %q", got)
+	}
+	// The terminal mask stays byte-oriented. Two emojis are 8 bytes, so the
+	// first and last two bytes are a split rune.
+	byteMask := Mask("😀😀")
+	if byteMask != "\xf0\x9f••••\x98\x80" || utf8.ValidString(byteMask) {
+		t.Fatalf("byte Mask changed: %q valid=%v", byteMask, utf8.ValidString(byteMask))
 	}
 }
 

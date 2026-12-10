@@ -38,7 +38,9 @@ func runDetail(cmd *cobra.Command, args []string) error {
 		if asJSON {
 			if werr := writeShowError(err); werr != nil {
 				fmt.Fprintln(os.Stderr, werr)
+				return werr
 			}
+			return finishJSON(err)
 		}
 		return err
 	}
@@ -51,7 +53,9 @@ func runDetail(cmd *cobra.Command, args []string) error {
 		if asJSON {
 			if werr := writeShowError(err); werr != nil {
 				fmt.Fprintln(os.Stderr, werr)
+				return werr
 			}
+			return finishJSON(err)
 		}
 		return err
 	case 1:
@@ -65,7 +69,9 @@ func runDetail(cmd *cobra.Command, args []string) error {
 		if asJSON {
 			if werr := writeShowError(err); werr != nil {
 				fmt.Fprintln(os.Stderr, werr)
+				return werr
 			}
+			return finishJSON(err)
 		}
 		return err
 	}

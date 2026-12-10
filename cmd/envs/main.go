@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 )
@@ -11,16 +12,90 @@ import (
 var Version = "dev"
 
 func main() {
+	os.Exit(execute(os.Args[1:]))
+}
+
+// execute runs the CLI. When --json is present, flag and usage errors that
+// fire before a command runs still produce one JSON document on stdout, and
+// the message is printed once on stderr. Commands that already wrote JSON
+// return exitErr so this does not write a second document.
+func execute(args []string) int {
 	root := newRootCmd()
-	if err := root.Execute(); err != nil {
-		// Custom exit codes (e.g. from `envs check`) bubble up via exitErr;
-		// suppress the printed message for those because the command already
-		// rendered its own output.
-		if ec, ok := err.(interface{ ExitCode() int }); ok {
-			os.Exit(ec.ExitCode())
+	root.SetArgs(args)
+	jsonOn := argsRequestJSON(args)
+	if jsonOn {
+		// Cobra would also print the error, and main used to print it again.
+		root.SilenceErrors = true
+	}
+	err := root.Execute()
+	if err == nil {
+		return 0
+	}
+	if ec, ok := err.(interface{ ExitCode() int }); ok {
+		return ec.ExitCode()
+	}
+	if jsonOn {
+		if werr := writeCommandError(commandFromArgs(args), err); werr != nil {
+			fmt.Fprintln(os.Stderr, werr)
 		}
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+	}
+	fmt.Fprintln(os.Stderr, err)
+	return 1
+}
+
+// argsRequestJSON reports whether --json was requested. The last explicit
+// value wins, matching pflag. This works even when parsing itself fails.
+func argsRequestJSON(args []string) bool {
+	on := false
+	for _, a := range args {
+		switch a {
+		case "--json", "--json=true", "--json=1":
+			on = true
+		case "--json=false", "--json=0":
+			on = false
+		}
+	}
+	return on
+}
+
+// commandFromArgs picks the JSON "command" for an error that happens before
+// RunE. Known subcommands pass through; a positional project is "show".
+func commandFromArgs(args []string) string {
+	skipNext := false
+	for _, a := range args {
+		if skipNext {
+			skipNext = false
+			continue
+		}
+		if a == "--" {
+			break
+		}
+		if strings.HasPrefix(a, "--") {
+			name, _, hasValue := strings.Cut(strings.TrimPrefix(a, "--"), "=")
+			if !hasValue && flagTakesValue(name) {
+				skipNext = true
+			}
+			continue
+		}
+		if strings.HasPrefix(a, "-") {
+			continue
+		}
+		switch a {
+		case "list", "show", "leaks", "check", "init", "help", "completion":
+			return a
+		default:
+			return "show"
+		}
+	}
+	return "envs"
+}
+
+func flagTakesValue(name string) bool {
+	switch name {
+	case "path", "limit":
+		return true
+	default:
+		return false
 	}
 }
 

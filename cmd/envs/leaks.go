@@ -56,7 +56,9 @@ func runLeaks(cmd *cobra.Command, _ []string) error {
 		if asJSON {
 			if werr := writeLeaksJSON(nil, limit, err); werr != nil {
 				fmt.Fprintln(os.Stderr, werr)
+				return werr
 			}
+			return finishJSON(err)
 		}
 		return err
 	}

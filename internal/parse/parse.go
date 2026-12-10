@@ -258,3 +258,22 @@ func Mask(value string) string {
 	}
 	return value[:2] + strings.Repeat("•", mid) + value[n-2:]
 }
+
+// MaskRunes is the JSON form of Mask. It counts and slices Unicode code
+// points, so the result is valid UTF-8. ASCII values match Mask. The
+// terminal keeps using Mask, which slices bytes and can split a rune.
+func MaskRunes(value string) string {
+	if value == "" {
+		return ""
+	}
+	runes := []rune(value)
+	n := len(runes)
+	if n <= 4 {
+		return strings.Repeat("•", n)
+	}
+	mid := n - 4
+	if mid > 8 {
+		mid = 8
+	}
+	return string(runes[:2]) + strings.Repeat("•", mid) + string(runes[n-2:])
+}

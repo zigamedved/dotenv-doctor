@@ -46,8 +46,9 @@ func runList(cmd *cobra.Command, _ []string) error {
 				err := fmt.Errorf("no config found; pass --path or run `envs init`")
 				if werr := writeListJSON(nil, nil, err); werr != nil {
 					fmt.Fprintln(os.Stderr, werr)
+					return werr
 				}
-				return err
+				return finishJSON(err)
 			}
 			fmt.Fprintln(os.Stderr, theme.Muted.Render("No config found and you're in your home directory; running first-run setup."))
 			fmt.Fprintln(os.Stderr)
@@ -62,7 +63,9 @@ func runList(cmd *cobra.Command, _ []string) error {
 		if asJSON {
 			if werr := writeListJSON(paths, nil, err); werr != nil {
 				fmt.Fprintln(os.Stderr, werr)
+				return werr
 			}
+			return finishJSON(err)
 		}
 		return err
 	}

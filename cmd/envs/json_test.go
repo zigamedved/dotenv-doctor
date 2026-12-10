@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	gogit "github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/plumbing/object"
@@ -387,6 +388,105 @@ func TestLeaksJSONProgressOnStderr(t *testing.T) {
 	assertNoSecrets(t, stderr, secretFixtures())
 }
 
+func TestShowJSONMaskRunes(t *testing.T) {
+	dir := t.TempDir()
+	proj := filepath.Join(dir, "app")
+	if err := os.MkdirAll(proj, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, filepath.Join(proj, ".env"), "EMOJI=😀😀\nSHORT=čšž\nASCII=abcde\n")
+	stdout, _, code := runCLI(t, "show", "app", "--json", "--path", dir)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stdout)
+	}
+	if !utf8.ValidString(stdout) {
+		t.Fatal("JSON is not valid UTF-8")
+	}
+	if strings.Contains(stdout, "😀") || strings.Contains(stdout, "čšž") || strings.Contains(stdout, "abcde") {
+		t.Fatalf("raw value leaked:\n%s", stdout)
+	}
+	if strings.Contains(stdout, "\uFFFD") {
+		t.Fatalf("replacement char from a split rune:\n%s", stdout)
+	}
+	var doc showDoc
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, f := range doc.Project.Files {
+		for _, k := range f.Keys {
+			got[k.Key] = k.Value
+		}
+	}
+	if got["EMOJI"] != "••" || got["SHORT"] != "•••" || got["ASCII"] != parse.Mask("abcde") {
+		t.Fatalf("masks = %#v", got)
+	}
+}
+
+func TestJSONFlagAndUsageErrors(t *testing.T) {
+	cases := []struct {
+		args    []string
+		command string
+		snippet string
+	}{
+		{args: []string{"--json", "--no-such"}, command: "envs", snippet: "unknown flag"},
+		{args: []string{"leaks", "--json", "--limit", "abc"}, command: "leaks", snippet: "invalid argument"},
+		{args: []string{"show", "--json"}, command: "show", snippet: "accepts 1 arg"},
+		{args: []string{"--path", ".", "--json", "--no-such"}, command: "envs", snippet: "unknown flag"},
+	}
+	for _, tc := range cases {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			stdout, stderr, code := runCLI(t, tc.args...)
+			if code != 1 {
+				t.Fatalf("exit %d, want 1\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+			}
+			assertSchemaV1(t, stdout)
+			var doc commandErrorDoc
+			if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+				t.Fatal(err)
+			}
+			if doc.Command != tc.command {
+				t.Fatalf("command = %q, want %q\n%s", doc.Command, tc.command, stdout)
+			}
+			if !strings.Contains(doc.Error, tc.snippet) {
+				t.Fatalf("error %q does not contain %q", doc.Error, tc.snippet)
+			}
+			if strings.Count(stderr, tc.snippet) != 1 {
+				t.Fatalf("stderr should contain the error once, got %q", stderr)
+			}
+			assertNoSecrets(t, stdout, secretFixtures())
+		})
+	}
+}
+
+func TestJSONScanPathsAreAbsolute(t *testing.T) {
+	dir := writeFixture(t)
+	t.Chdir(dir)
+	stdout, _, code := runCLI(t, "--json", "--path", ".")
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stdout)
+	}
+	abs, err := filepath.Abs(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc listDoc
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.ScanPaths) != 1 || doc.ScanPaths[0] != abs || !filepath.IsAbs(doc.ScanPaths[0]) {
+		t.Fatalf("scan_paths = %#v, want [%s]", doc.ScanPaths, abs)
+	}
+	if strings.Contains(stdout, `"scan_paths": [".]`) || strings.Contains(stdout, `["."]`) {
+		t.Fatalf("relative scan path leaked:\n%s", stdout)
+	}
+	for _, p := range doc.Projects {
+		if !filepath.IsAbs(p.Dir) {
+			t.Fatalf("project dir %q is not absolute", p.Dir)
+		}
+	}
+}
+
 func assertSchemaV1(t *testing.T, stdout string) {
 	t.Helper()
 	if !strings.HasPrefix(stdout, "{\n  \"schema_version\": 1") {
@@ -477,20 +577,9 @@ func runCLIConfig(t *testing.T, configPath string, args ...string) (string, stri
 	}
 	t.Setenv("DOTENV_DOCTOR_CONFIG", configPath)
 
-	cmd := newRootCmd()
-	cmd.SetArgs(args)
-	cmd.SetIn(bytes.NewReader(nil))
-
 	var code int
 	stdout, stderr := captureStdio(t, func() {
-		err := cmd.Execute()
-		switch e := err.(type) {
-		case nil:
-		case interface{ ExitCode() int }:
-			code = e.ExitCode()
-		default:
-			code = 1
-		}
+		code = execute(args)
 	})
 	return stdout, stderr, code
 }

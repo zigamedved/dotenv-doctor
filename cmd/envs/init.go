@@ -29,9 +29,10 @@ func runInit(cmd *cobra.Command, _ []string) error {
 	if jsonMode(cmd) {
 		err := fmt.Errorf("--json is not supported by envs init")
 		if werr := writeCommandError("init", err); werr != nil {
+			fmt.Fprintln(os.Stderr, werr)
 			return werr
 		}
-		return err
+		return finishJSON(err)
 	}
 
 	noColor, _ := cmd.Flags().GetBool("no-color")

@@ -146,11 +146,12 @@ Exit codes:
 - stdout is a single JSON document, indented by two spaces, with a trailing newline. `schema_version` is the number `1` and the first key.
 - Progress and other logs go to stderr. `envs leaks --json` writes a `scanning <repo>` line per repository there.
 - Exit codes are unchanged. `envs check` is still the command that fails the build (`0` / `1` / `2`). `envs` and `envs leaks` exit `0` after a successful scan, including when they find leaks, and `1` on an internal error.
-- Secret values are never printed. `envs` and `envs check` do not include values at all. `envs leaks` findings are the rule id, name, and severity — the matched text is omitted. `envs <project>` masks values the same way the terminal does (empty stays empty, four characters or fewer become bullets, otherwise the first two characters, up to eight `•`, and the last two). `--reveal` does not unmask JSON and does not prompt.
+- Secret values are never printed. `envs` and `envs check` do not include values at all. `envs leaks` findings are the rule id, name, and severity — the matched text is omitted. `envs <project>` masks values in the same shape as the terminal, counted in Unicode code points: empty stays empty, four or fewer runes become bullets, otherwise the first two runes, up to eight `•`, and the last two. Counting runes keeps the document valid UTF-8. The terminal mask is unchanged and still counts bytes. `--reveal` does not unmask JSON and does not prompt.
 - Key order is stable. Adding fields is compatible; bump `schema_version` only for a breaking change. Ignore unknown keys.
 - `envs init` does not support `--json` (it is interactive). With no config, no `--path`, and the working directory at `$HOME`, `--json` returns an error document instead of starting the setup wizard.
+- If `--json` is set and flag parsing or argument checks fail (unknown flag, invalid value, missing argument), stdout is still one JSON document (`schema_version`, `command`, `error`) and the message is printed once on stderr. The exit code is `1`.
 
-Paths are absolute. `missing` is a number when the project has a `.env.example` and `null` when it does not. On the dashboard, `summary.leaks` counts `.env` files tracked at `HEAD` only; the full history walk is `envs leaks`.
+`scan_paths`, project directories, and other paths in the document are absolute, including when `--path` was relative. `missing` is a number when the project has a `.env.example` and `null` when it does not. On the dashboard, `summary.leaks` counts `.env` files tracked at `HEAD` only; the full history walk is `envs leaks`.
 
 ### `envs --json`
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -105,7 +106,7 @@ func writeListJSON(paths []string, projects []discover.Project, runErr error) er
 	doc := listDoc{
 		SchemaVersion: schemaVersion,
 		Command:       "envs",
-		ScanPaths:     nonNilStrings(paths),
+		ScanPaths:     absolutePaths(paths),
 		Projects:      items,
 		Summary: listSummary{
 			Projects:    len(projects),
@@ -360,12 +361,12 @@ func writeShowJSON(p discover.Project) error {
 		isExample := f == p.ExampleFile
 		keys := make([]showKeyJSON, 0, len(parsed.Entries))
 		for _, e := range parsed.Entries {
-			// Mask exactly as the terminal does. --reveal does not apply:
-			// JSON output never carries a raw secret.
+			// Rune mask matches Mask for ASCII and never splits a
+			// multibyte character. --reveal does not apply.
 			keys = append(keys, showKeyJSON{
 				Line:  e.Line,
 				Key:   e.Key,
-				Value: parse.Mask(e.Value),
+				Value: parse.MaskRunes(e.Value),
 				Notes: notesJSON(keyNoteList(fw, e, exampleKeys, isExample)),
 			})
 		}
@@ -408,4 +409,33 @@ func nonNilStrings(s []string) []string {
 		return []string{}
 	}
 	return s
+}
+
+// absolutePaths makes scan_paths absolute. filepath.Abs cleans "." and
+// other relative --path values; paths that are already absolute stay put.
+func absolutePaths(paths []string) []string {
+	if len(paths) == 0 {
+		return []string{}
+	}
+	out := make([]string, 0, len(paths))
+	for _, p := range paths {
+		abs, err := filepath.Abs(p)
+		if err != nil {
+			out = append(out, p)
+			continue
+		}
+		out = append(out, abs)
+	}
+	return out
+}
+
+// finishJSON records a command error that was already written as JSON.
+// The message goes to stderr once. exitErr keeps execute from writing a
+// second document and from cobra printing "Error: exit 1".
+func finishJSON(err error) error {
+	if err == nil {
+		return nil
+	}
+	fmt.Fprintln(os.Stderr, err.Error())
+	return cobraExit(1)
 }
