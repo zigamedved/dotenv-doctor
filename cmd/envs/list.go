@@ -29,10 +29,12 @@ func newListCmd() *cobra.Command {
 func runList(cmd *cobra.Command, _ []string) error {
 	noColor, _ := cmd.Flags().GetBool("no-color")
 	theme := render.DefaultTheme(noColor || !render.IsTTY())
+	asJSON := jsonMode(cmd)
 
 	// First-run trigger: if there's no config and no override and we're not
 	// inside a git project, drop the user into the wizard. Without this, a
 	// user who runs `envs` from their home directory would get an empty table.
+	// --json never prompts; it returns an error document instead of scanning $HOME.
 	overridePaths, _ := cmd.Flags().GetStringSlice("path")
 	if len(overridePaths) == 0 && !config.Exists() {
 		cwd, _ := os.Getwd()
@@ -40,6 +42,14 @@ func runList(cmd *cobra.Command, _ []string) error {
 		// If smart-walk would land on the user's home dir, force the wizard.
 		home, _ := os.UserHomeDir()
 		if len(smart) == 1 && filepath.Clean(smart[0]) == filepath.Clean(home) {
+			if asJSON {
+				err := fmt.Errorf("no config found; pass --path or run `envs init`")
+				if werr := writeListJSON(nil, nil, err); werr != nil {
+					fmt.Fprintln(os.Stderr, werr)
+					return werr
+				}
+				return finishJSON(err)
+			}
 			fmt.Fprintln(os.Stderr, theme.Muted.Render("No config found and you're in your home directory; running first-run setup."))
 			fmt.Fprintln(os.Stderr)
 			if err := runInit(cmd, nil); err != nil {
@@ -50,7 +60,17 @@ func runList(cmd *cobra.Command, _ []string) error {
 
 	projects, paths, err := resolveProjects(cmd)
 	if err != nil {
+		if asJSON {
+			if werr := writeListJSON(paths, nil, err); werr != nil {
+				fmt.Fprintln(os.Stderr, werr)
+				return werr
+			}
+			return finishJSON(err)
+		}
 		return err
+	}
+	if asJSON {
+		return writeListJSON(paths, projects, nil)
 	}
 
 	fmt.Println(render.Banner(theme, "envs · dotenv-doctor", "the .env files you've lost track of"))

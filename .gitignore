@@ -1,5 +1,5 @@
-# compiled binary
-envs
+# compiled binary (repo root only; cmd/envs is the command package)
+/envs
 dist/
 
 # test binaries

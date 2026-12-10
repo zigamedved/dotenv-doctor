@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "command": "envs",
+  "scan_paths": [
+    "$ROOT"
+  ],
+  "projects": [
+    {
+      "name": "backend",
+      "dir": "$ROOT/backend",
+      "framework": "Express",
+      "file": ".env",
+      "keys": 1,
+      "missing": 1,
+      "issues": []
+    },
+    {
+      "name": "frontend",
+      "dir": "$ROOT/frontend",
+      "framework": "Next.js",
+      "file": ".env",
+      "keys": 6,
+      "missing": 1,
+      "issues": [
+        {
+          "severity": "high",
+          "label": "exposed secret in client bundle"
+        },
+        {
+          "severity": "high",
+          "label": "committed to git"
+        }
+      ]
+    },
+    {
+      "name": "scratch",
+      "dir": "$ROOT/scratch",
+      "framework": "",
+      "file": ".env",
+      "keys": 1,
+      "missing": null,
+      "issues": [
+        {
+          "severity": "low",
+          "label": "no .env.example"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "projects": 3,
+    "leaks": 1,
+    "missing_keys": 2
+  }
+}

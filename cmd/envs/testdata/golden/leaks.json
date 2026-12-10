@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "command": "leaks",
+  "limit": 5000,
+  "repos": [
+    {
+      "repo": "$ROOT",
+      "leaks": [
+        {
+          "path": "frontend/.env",
+          "commit": "7e998f8d204872767c8bb8d2098fcbe3338e1640",
+          "short_sha": "7e998f8",
+          "date": "2024-03-12",
+          "author": "Test <test@example.com>",
+          "subject": "commit frontend env",
+          "findings": [
+            {
+              "id": "aws-access-key-id",
+              "name": "AWS Access Key ID",
+              "severity": "high"
+            },
+            {
+              "id": "stripe-live-secret",
+              "name": "Stripe Live Secret Key",
+              "severity": "high"
+            }
+          ],
+          "at_head": true
+        }
+      ],
+      "remediation": "File still tracked at HEAD. Remove with:\n  git rm --cached frontend/.env\n  echo frontend/.env >> .gitignore\nThen rotate the leaked credentials and rewrite history with git filter-repo --path frontend/.env --invert-paths",
+      "github_secret_scanning": ""
+    }
+  ],
+  "summary": {
+    "leaks": 1,
+    "repos": 1
+  },
+  "message": ""
+}

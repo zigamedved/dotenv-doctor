@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "command": "show",
+  "project": {
+    "name": "frontend",
+    "dir": "$ROOT/frontend",
+    "framework": "Next.js",
+    "git_root": "$ROOT",
+    "example": ".env.example",
+    "files": [
+      {
+        "name": ".env",
+        "path": "$ROOT/frontend/.env",
+        "keys": [
+          {
+            "line": 1,
+            "key": "DATABASE_URL",
+            "value": "po••••••••pp",
+            "notes": []
+          },
+          {
+            "line": 2,
+            "key": "NEXT_PUBLIC_API_URL",
+            "value": "ht••••••••om",
+            "notes": [
+              {
+                "severity": "low",
+                "label": "public",
+                "alert": false
+              }
+            ]
+          },
+          {
+            "line": 3,
+            "key": "NEXT_PUBLIC_STRIPE_KEY",
+            "value": "sk••••••••xx",
+            "notes": [
+              {
+                "severity": "high",
+                "label": "Stripe Live Secret Key",
+                "alert": true
+              },
+              {
+                "severity": "high",
+                "label": "exposed to client bundle",
+                "alert": true
+              },
+              {
+                "severity": "low",
+                "label": "not in .env.example",
+                "alert": false
+              }
+            ]
+          },
+          {
+            "line": 4,
+            "key": "AWS_ACCESS_KEY_ID",
+            "value": "AK••••••••99",
+            "notes": [
+              {
+                "severity": "high",
+                "label": "AWS Access Key ID",
+                "alert": true
+              },
+              {
+                "severity": "low",
+                "label": "not in .env.example",
+                "alert": false
+              }
+            ]
+          },
+          {
+            "line": 5,
+            "key": "PLAIN_SECRET",
+            "value": "su••••••••ue",
+            "notes": [
+              {
+                "severity": "low",
+                "label": "not in .env.example",
+                "alert": false
+              }
+            ]
+          },
+          {
+            "line": 6,
+            "key": "PIN",
+            "value": "••••",
+            "notes": [
+              {
+                "severity": "low",
+                "label": "not in .env.example",
+                "alert": false
+              }
+            ]
+          }
+        ],
+        "missing_keys": [
+          "API_TOKEN"
+        ]
+      },
+      {
+        "name": ".env.example",
+        "path": "$ROOT/frontend/.env.example",
+        "keys": [
+          {
+            "line": 1,
+            "key": "DATABASE_URL",
+            "value": "",
+            "notes": []
+          },
+          {
+            "line": 2,
+            "key": "API_TOKEN",
+            "value": "",
+            "notes": []
+          },
+          {
+            "line": 3,
+            "key": "NEXT_PUBLIC_API_URL",
+            "value": "",
+            "notes": [
+              {
+                "severity": "low",
+                "label": "public",
+                "alert": false
+              }
+            ]
+          }
+        ],
+        "missing_keys": []
+      }
+    ]
+  }
+}

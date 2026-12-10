@@ -30,10 +30,18 @@ func newDetailCmd() *cobra.Command {
 func runDetail(cmd *cobra.Command, args []string) error {
 	noColor, _ := cmd.Flags().GetBool("no-color")
 	reveal, _ := cmd.Flags().GetBool("reveal")
+	asJSON := jsonMode(cmd)
 	theme := render.DefaultTheme(noColor || !render.IsTTY())
 
 	projects, _, err := resolveProjects(cmd)
 	if err != nil {
+		if asJSON {
+			if werr := writeShowError(err); werr != nil {
+				fmt.Fprintln(os.Stderr, werr)
+				return werr
+			}
+			return finishJSON(err)
+		}
 		return err
 	}
 
@@ -41,7 +49,15 @@ func runDetail(cmd *cobra.Command, args []string) error {
 	matches := matchProjects(projects, target)
 	switch len(matches) {
 	case 0:
-		return fmt.Errorf("no project matching %q (try `envs` to list)", target)
+		err := fmt.Errorf("no project matching %q (try `envs` to list)", target)
+		if asJSON {
+			if werr := writeShowError(err); werr != nil {
+				fmt.Fprintln(os.Stderr, werr)
+				return werr
+			}
+			return finishJSON(err)
+		}
+		return err
 	case 1:
 		// happy path
 	default:
@@ -49,9 +65,22 @@ func runDetail(cmd *cobra.Command, args []string) error {
 		for _, m := range matches {
 			names = append(names, m.Name)
 		}
-		return fmt.Errorf("ambiguous project %q matched: %s", target, strings.Join(names, ", "))
+		err := fmt.Errorf("ambiguous project %q matched: %s", target, strings.Join(names, ", "))
+		if asJSON {
+			if werr := writeShowError(err); werr != nil {
+				fmt.Fprintln(os.Stderr, werr)
+				return werr
+			}
+			return finishJSON(err)
+		}
+		return err
 	}
 	p := matches[0]
+
+	// JSON stays masked even when --reveal is set, and it does not prompt.
+	if asJSON {
+		return writeShowJSON(p)
+	}
 
 	if reveal {
 		if !confirmReveal(p.Name) {
@@ -162,32 +191,53 @@ func missingKeys(f parse.File, exampleKeys map[string]struct{}) []string {
 	return missing
 }
 
-func keyNotes(t render.Theme, _ discover.Project, fw framework.Kind, e parse.Entry, exampleKeys map[string]struct{}, isExample bool) string {
-	var notes []string
+// keyNote is one annotation on an env entry. Alert notes are the ones the
+// terminal prints in the failure color with a leading "!".
+type keyNote struct {
+	Severity string
+	Label    string
+	Alert    bool
+}
 
+func keyNoteList(fw framework.Kind, e parse.Entry, exampleKeys map[string]struct{}, isExample bool) []keyNote {
+	var notes []keyNote
 	findings := classify.ClassifyValue(e.Key, e.Value)
 	for _, f := range findings {
-		notes = append(notes, t.Bad.Render("! "+f.Rule.Name))
+		notes = append(notes, keyNote{
+			Severity: f.Rule.Severity.String(),
+			Label:    f.Rule.Name,
+			Alert:    true,
+		})
 	}
-
 	if framework.IsPublic(fw, e.Key) {
 		if framework.LooksSecret(e.Key) || len(findings) > 0 {
-			notes = append(notes, t.Bad.Render("! exposed to client bundle"))
+			notes = append(notes, keyNote{Severity: "high", Label: "exposed to client bundle", Alert: true})
 		} else {
-			notes = append(notes, t.Muted.Render("public"))
+			notes = append(notes, keyNote{Severity: "low", Label: "public", Alert: false})
 		}
 	}
-
 	if !isExample && exampleKeys != nil {
 		if _, ok := exampleKeys[e.Key]; !ok {
-			notes = append(notes, t.Muted.Render("not in .env.example"))
+			notes = append(notes, keyNote{Severity: "low", Label: "not in .env.example", Alert: false})
 		}
 	}
+	return notes
+}
 
+func keyNotes(t render.Theme, _ discover.Project, fw framework.Kind, e parse.Entry, exampleKeys map[string]struct{}, isExample bool) string {
+	notes := keyNoteList(fw, e, exampleKeys, isExample)
 	if len(notes) == 0 {
 		return t.Muted.Render("—")
 	}
-	return strings.Join(notes, "  ")
+	parts := make([]string, 0, len(notes))
+	for _, n := range notes {
+		if n.Alert {
+			parts = append(parts, t.Bad.Render("! "+n.Label))
+			continue
+		}
+		parts = append(parts, t.Muted.Render(n.Label))
+	}
+	return strings.Join(parts, "  ")
 }
 
 func confirmReveal(name string) bool {

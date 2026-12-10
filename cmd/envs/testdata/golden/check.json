@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "command": "check",
+  "ok": false,
+  "strict": false,
+  "message": "",
+  "problems": [
+    {
+      "project": "backend",
+      "reason": "missing 1 key(s): REDIS_URL",
+      "missing_keys": [
+        "REDIS_URL"
+      ]
+    },
+    {
+      "project": "frontend",
+      "reason": "missing 1 key(s): API_TOKEN",
+      "missing_keys": [
+        "API_TOKEN"
+      ]
+    }
+  ]
+}
