@@ -31,7 +31,11 @@ func newRootCmd() *cobra.Command {
 		Long: `envs (dotenv-doctor) — a glanceable dashboard for every .env file across
 your projects, with built-in git-history leak detection.
 
-Privacy: zero network calls. Everything stays local.`,
+Privacy: zero network calls. Everything stays local.
+
+Pass --json on envs, envs check, or envs leaks for one JSON document on
+stdout (schema_version 1). Secret values are masked or omitted. Logs go
+to stderr. Exit codes are unchanged.`,
 		Version:       Version,
 		SilenceUsage:  true,
 		SilenceErrors: false,
@@ -46,6 +50,7 @@ Privacy: zero network calls. Everything stays local.`,
 
 	cmd.PersistentFlags().Bool("no-color", false, "disable colored output")
 	cmd.PersistentFlags().Bool("reveal", false, "reveal masked secret values (requires confirmation)")
+	cmd.PersistentFlags().Bool("json", false, "print one JSON document to stdout (schema_version 1); logs go to stderr")
 	cmd.PersistentFlags().StringSlice("path", nil, "override scan path (can be repeated); skips config")
 
 	cmd.AddCommand(newListCmd())

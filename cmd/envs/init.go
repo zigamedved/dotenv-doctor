@@ -26,6 +26,14 @@ func newInitCmd() *cobra.Command {
 // avoid pulling in a TUI form lib for two questions; it bloats the binary and
 // breaks in non-TTY contexts (CI, piped input).
 func runInit(cmd *cobra.Command, _ []string) error {
+	if jsonMode(cmd) {
+		err := fmt.Errorf("--json is not supported by envs init")
+		if werr := writeCommandError("init", err); werr != nil {
+			return werr
+		}
+		return err
+	}
+
 	noColor, _ := cmd.Flags().GetBool("no-color")
 	theme := render.DefaultTheme(noColor || !render.IsTTY())
 
